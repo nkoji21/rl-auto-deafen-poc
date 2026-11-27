@@ -3,59 +3,23 @@
 #include <wrl/client.h>
 #include <iostream>
 #include <string>
-#include <algorithm>
-#include <cwctype>
+#include <string_view>
 using Microsoft::WRL::ComPtr;
 
-std::string utf8(const std::wstring& s) {
-    if (s.empty()) return {};
-    int n = WideCharToMultiByte(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0, nullptr, nullptr);
-    if (n <= 0) return "[conversion failed]";
-    std::string out(n, '\0');
-    WideCharToMultiByte(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), out.data(), n, nullptr, nullptr);
-    return out;
+bool is_discord(IUIAutomationElement* e) {
+    int pid = 0;
+    if (FAILED(e->get_CurrentProcessId(&pid))) return false;
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return false;
+    wchar_t path[32768]{};
+    DWORD size = 32768;
+    bool ok = QueryFullProcessImageNameW(process, 0, path, &size);
+    CloseHandle(process);
+    if (!ok) return false;
+    std::wstring p(path, size);
+    return _wcsicmp(p.substr(p.find_last_of(L"\\/") + 1).c_str(), L"Discord.exe") == 0;
 }
-
-std::wstring name_of(IUIAutomationElement* e) {
-    BSTR value = nullptr;
-    e->get_CurrentName(&value);
-    std::wstring s = value ? value : L"";
-    SysFreeString(value);
-    return s;
-}
-void dump(IUIAutomationElement* e, IUIAutomationTreeWalker* walker, int depth, int& budget) {
-    if (!e || depth > 100 || budget-- <= 0) return;
-    CONTROLTYPEID type = 0;
-    e->get_CurrentControlType(&type);
-    auto name = name_of(e);
-    auto lower = name;
-    std::transform(lower.begin(), lower.end(), lower.begin(), [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
-    if (type == UIA_ButtonControlTypeId || type == UIA_CheckBoxControlTypeId ||
-        type == UIA_MenuItemControlTypeId || lower.find(L"mute") != std::wstring::npos ||
-        lower.find(L"deafen") != std::wstring::npos || lower.find(L"settings") != std::wstring::npos ||
-        name.find(L"\u30df\u30e5\u30fc\u30c8") != std::wstring::npos || name.find(L"\u8a2d\u5b9a") != std::wstring::npos) {
-        ComPtr<IUIAutomationTogglePattern> toggle;
-        ComPtr<IUIAutomationInvokePattern> invoke;
-        e->GetCurrentPatternAs(UIA_TogglePatternId, IID_PPV_ARGS(toggle.GetAddressOf()));
-        e->GetCurrentPatternAs(UIA_InvokePatternId, IID_PPV_ARGS(invoke.GetAddressOf()));
-        std::cout << std::string(depth, ' ') << utf8(name) << " type=" << type
-                   << " invoke=" << bool(invoke) << " toggle=" << bool(toggle);
-        if (toggle) {
-            ToggleState state{};
-            if (SUCCEEDED(toggle->get_CurrentToggleState(&state))) std::cout << " state=" << state;
-        }
-        std::cout << '\n';
-    }
-    ComPtr<IUIAutomationElement> child;
-    walker->GetFirstChildElement(e, child.GetAddressOf());
-    while (child && budget > 0) {
-        dump(child.Get(), walker, depth+1, budget);
-        ComPtr<IUIAutomationElement> next;
-        walker->GetNextSiblingElement(child.Get(), next.GetAddressOf());
-        child = next;
-    }
-}
-int run() {
+int run(std::string_view action) {
     ComPtr<IUIAutomation> uia;
     if (FAILED(CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER,
                                 IID_PPV_ARGS(uia.GetAddressOf())))) return 1;
@@ -63,30 +27,75 @@ int run() {
     ComPtr<IUIAutomationTreeWalker> walker;
     if (FAILED(uia->GetRootElement(root.GetAddressOf())) ||
         FAILED(uia->get_RawViewWalker(walker.GetAddressOf()))) return 1;
+    VARIANT name{};
+    name.vt = VT_BSTR;
+    name.bstrVal = SysAllocString(L"Deafen");
+    ComPtr<IUIAutomationCondition> condition;
+    HRESULT hr = uia->CreatePropertyCondition(UIA_NamePropertyId, name, condition.GetAddressOf());
+    VariantClear(&name);
+    if (FAILED(hr)) return 1;
     ComPtr<IUIAutomationElement> window;
     walker->GetFirstChildElement(root.Get(), window.GetAddressOf());
-    bool found = false;
+    ComPtr<IUIAutomationTogglePattern> target;
+    int count = 0;
     while (window) {
-        auto name = name_of(window.Get());
-        if (name.find(L"Discord") != std::wstring::npos) {
-            found = true;
-            std::cout << "Window: " << utf8(name) << '\n';
-            int budget = 20000;
-            dump(window.Get(), walker.Get(), 0, budget);
-            std::cout << "Visited: " << 20000 - budget << " elements (limit 20000)\n";
+        if (is_discord(window.Get())) {
+            ComPtr<IUIAutomationElementArray> matches;
+            if (SUCCEEDED(window->FindAll(TreeScope_Descendants, condition.Get(), matches.GetAddressOf())) && matches) {
+                int length = 0;
+                matches->get_Length(&length);
+                for (int i = 0; i < length; ++i) {
+                    ComPtr<IUIAutomationElement> e;
+                    matches->GetElement(i, e.GetAddressOf());
+                    if (!e) continue;
+                    ComPtr<IUIAutomationTogglePattern> t;
+                    if (SUCCEEDED(e->GetCurrentPatternAs(UIA_TogglePatternId, IID_PPV_ARGS(t.GetAddressOf()))) && t) {
+                        target = t;
+                        ++count;
+                    }
+                }
+            }
         }
         ComPtr<IUIAutomationElement> next;
         walker->GetNextSiblingElement(window.Get(), next.GetAddressOf());
         window = next;
     }
-    if (!found) std::cout << "No Discord window title found.\n";
-    return found ? 0 : 2;
+    if (count != 1) {
+        std::cerr << "Expected one Deafen toggle, found " << count << ". No changes made.\n";
+        return 2;
+    }
+    ToggleState state{};
+    if (FAILED(target->get_CurrentToggleState(&state)) || state == ToggleState_Indeterminate) return 3;
+    std::cout << "Before: " << (state == ToggleState_On ? "deafened" : "undeafened") << std::endl;
+    if (action == "--status") return 0;
+    bool desired = action == "--deafen";
+    if ((state == ToggleState_On) == desired) {
+        std::cout << "Already in desired state. No changes made.\n";
+        return 0;
+    }
+    if (FAILED(target->Toggle())) {
+        std::cerr << "Toggle failed.\n";
+        return 4;
+    }
+    for (int i = 0; i < 20; ++i) {
+        Sleep(100);
+        if (SUCCEEDED(target->get_CurrentToggleState(&state)) && state == (desired ? ToggleState_On : ToggleState_Off)) {
+            std::cout << "After: " << (desired ? "deafened" : "undeafened") << '\n';
+            return 0;
+        }
+    }
+    std::cerr << "Toggle requested, but desired state not verified.\n";
+    return 5;
 }
-int main() {
-    SetConsoleOutputCP(CP_UTF8);
-    std::cout << "UIA diagnostic v3\n";
+int main(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << "Usage: discord-uia-poc --status | --deafen | --undeafen\n";
+        return 1;
+    }
+    std::string_view action(argv[1]);
+    if (action != "--status" && action != "--deafen" && action != "--undeafen") return 1;
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return 1;
-    int result = run();
+    int result = run(action);
     CoUninitialize();
     return result;
 }
