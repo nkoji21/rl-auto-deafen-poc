@@ -1,1 +1,9 @@
-{"name":"rl-auto-deafen-poc","version-string":"0.1.0","dependencies":["boost-beast","boost-system"]}
+{
+  "name": "rl-auto-deafen-poc",
+  "version-string": "0.1.0",
+  "dependencies": [
+    "boost-beast",
+    "boost-system",
+    "nlohmann-json"
+  ]
+}
