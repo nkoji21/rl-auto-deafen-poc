@@ -3,6 +3,8 @@
 #include <wrl/client.h>
 #include <iostream>
 #include <string>
+#include <algorithm>
+#include <cwctype>
 using Microsoft::WRL::ComPtr;
 
 std::wstring name_of(IUIAutomationElement* e) {
@@ -13,16 +15,21 @@ std::wstring name_of(IUIAutomationElement* e) {
     return s;
 }
 void dump(IUIAutomationElement* e, IUIAutomationTreeWalker* walker, int depth, int& budget) {
-    if (!e || depth > 35 || budget-- <= 0) return;
+    if (!e || depth > 100 || budget-- <= 0) return;
     CONTROLTYPEID type = 0;
     e->get_CurrentControlType(&type);
+    auto name = name_of(e);
+    auto lower = name;
+    std::transform(lower.begin(), lower.end(), lower.begin(), [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
     if (type == UIA_ButtonControlTypeId || type == UIA_CheckBoxControlTypeId ||
-        type == UIA_MenuItemControlTypeId) {
+        type == UIA_MenuItemControlTypeId || lower.find(L"mute") != std::wstring::npos ||
+        lower.find(L"deafen") != std::wstring::npos || lower.find(L"settings") != std::wstring::npos ||
+        name.find(L"\u30df\u30e5\u30fc\u30c8") != std::wstring::npos || name.find(L"\u8a2d\u5b9a") != std::wstring::npos) {
         ComPtr<IUIAutomationTogglePattern> toggle;
         ComPtr<IUIAutomationInvokePattern> invoke;
         e->GetCurrentPatternAs(UIA_TogglePatternId, IID_PPV_ARGS(toggle.GetAddressOf()));
         e->GetCurrentPatternAs(UIA_InvokePatternId, IID_PPV_ARGS(invoke.GetAddressOf()));
-        std::wcout << std::wstring(depth, L' ') << name_of(e)
+        std::wcout << std::wstring(depth, L' ') << name << L" type=" << type
                    << L" invoke=" << bool(invoke) << L" toggle=" << bool(toggle);
         if (toggle) {
             ToggleState state{};
@@ -46,7 +53,7 @@ int run() {
     ComPtr<IUIAutomationElement> root;
     ComPtr<IUIAutomationTreeWalker> walker;
     if (FAILED(uia->GetRootElement(root.GetAddressOf())) ||
-        FAILED(uia->get_ControlViewWalker(walker.GetAddressOf()))) return 1;
+        FAILED(uia->get_RawViewWalker(walker.GetAddressOf()))) return 1;
     ComPtr<IUIAutomationElement> window;
     walker->GetFirstChildElement(root.Get(), window.GetAddressOf());
     bool found = false;
@@ -55,8 +62,9 @@ int run() {
         if (name.find(L"Discord") != std::wstring::npos) {
             found = true;
             std::wcout << L"Window: " << name << L'\n';
-            int budget = 4000;
+            int budget = 20000;
             dump(window.Get(), walker.Get(), 0, budget);
+            std::wcout << L"Visited: " << 20000 - budget << L" elements (limit 20000)\\n";
         }
         ComPtr<IUIAutomationElement> next;
         walker->GetNextSiblingElement(window.Get(), next.GetAddressOf());
