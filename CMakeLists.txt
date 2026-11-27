@@ -10,3 +10,6 @@ add_executable(rocketleague-poc poc/rocketleague/main.cpp)
 target_link_libraries(rocketleague-poc PRIVATE Boost::system ws2_32)
 add_executable(discord-poc poc/discord/main.cpp)
 target_link_libraries(discord-poc PRIVATE user32)
+
+add_executable(discord-uia-poc poc/discord-uia/main.cpp)
+target_link_libraries(discord-uia-poc PRIVATE ole32 oleaut32 uiautomationcore)
