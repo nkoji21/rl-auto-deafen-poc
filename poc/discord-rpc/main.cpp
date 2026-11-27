@@ -29,15 +29,16 @@ json receive(HANDLE h,const std::string& nonce){
  if(head.op==3){send(h,4,s);continue;}
  check(head.op==1,"Discord closed IPC");
  auto j=json::parse(s);
- if(nonce.empty()?j.value("evt","")=="READY":j.value("nonce","")==nonce){
- if(j.value("evt","")=="ERROR"){auto d=j.value("data",json::object());throw std::runtime_error("RPC error "+std::to_string(d.value("code",0))+": "+d.value("message","unknown"));}
+ if(nonce.empty()?(j.contains("evt")&&j["evt"]=="READY"):(j.contains("nonce")&&j["nonce"]==nonce)){
+ if(j.contains("evt")&&j["evt"]=="ERROR"){auto d=j.value("data",json::object());throw std::runtime_error("RPC error "+std::to_string(d.value("code",0))+": "+d.value("message","unknown"));}
  return j;
  }
  }throw std::runtime_error("RPC timeout");
 }
 json rpc(HANDLE h,std::string cmd,json args){
  static int seq=0;auto nonce=std::to_string(++seq);
- send(h,1,json{{"cmd",cmd},{"args",args},{"nonce",nonce}}.dump());return receive(h,nonce).at("data");
+ std::cout<<"RPC: "<<cmd<<std::endl;
+ send(h,1,json{{"cmd",cmd},{"args",args},{"nonce",nonce}}.dump());auto reply=receive(h,nonce);check(reply.contains("data"),"RPC response missing data");return reply.at("data");
 }
 std::string encode(const std::string& s){
  const char* hex="0123456789ABCDEF";std::string out;
@@ -77,5 +78,5 @@ int main(int argc,char** argv){
  rpc(p.h,"SET_VOICE_SETTINGS",{{"deaf",desired}});
  auto after=rpc(p.h,"GET_VOICE_SETTINGS",json::object()).at("deaf").get<bool>();
  std::cout<<"After: "<<(after?"deafened":"undeafened")<<"\n";return after==desired?0:3;
- }catch(const json::exception&){std::cerr<<"Unexpected JSON response (redacted)\n";return 2;}catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 2;}
+ }catch(const json::exception& e){std::cerr<<"Unexpected JSON response (redacted), exception id="<<e.id<<"\n";return 2;}catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 2;}
 }
