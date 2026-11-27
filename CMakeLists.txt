@@ -13,3 +13,5 @@ target_link_libraries(discord-poc PRIVATE user32)
 
 add_executable(discord-uia-poc poc/discord-uia/main.cpp)
 target_link_libraries(discord-uia-poc PRIVATE ole32 oleaut32 uiautomationcore)
+
+add_executable(discord-rpc-poc poc/discord-rpc/main.cpp)
