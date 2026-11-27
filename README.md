@@ -32,7 +32,7 @@ cmake --build build --config Release
 
 ## PoC 2: Discord
 
-Discord の設定 > キーバインドで Toggle Deafen に Ctrl+Shift+D を割り当てる。
+Discord の設定 > キーバインドで Toggle Deafen に Ctrl+Shift+F10 を割り当てる。
 通話に参加してから次を実行し、5秒以内にゲームへ切り替える。
 
 ```powershell
