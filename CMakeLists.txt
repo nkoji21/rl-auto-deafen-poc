@@ -15,3 +15,6 @@ add_executable(discord-uia-poc poc/discord-uia/main.cpp)
 target_link_libraries(discord-uia-poc PRIVATE ole32 oleaut32 uiautomationcore)
 
 add_executable(discord-rpc-poc poc/discord-rpc/main.cpp)
+
+find_package(nlohmann_json CONFIG REQUIRED)
+target_link_libraries(discord-rpc-poc PRIVATE nlohmann_json::nlohmann_json winhttp)
