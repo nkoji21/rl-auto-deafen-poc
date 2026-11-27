@@ -47,7 +47,7 @@ int main(int argc,char** argv) {
     bool ok=send(h,0,R"({"v":1,"client_id":"1575879967240102008"})") && receive(h);
     if(ok) {
         bool auth=argc==2 && std::string(argv[1])=="--authorize";
-        ok=send(h,1,auth ? R"({"cmd":"AUTHORIZE","args":{"client_id":"1575879967240102008","scopes":["rpc","rpc.voice.read","rpc.voice.write"]},"nonce":"authorize-1"})" : R"({"cmd":"GET_VOICE_SETTINGS","args":{},"nonce":"voice-1"})") && receive(h);
+        ok=send(h,1,auth ? R"({"cmd":"AUTHORIZE","args":{"client_id":"1575879967240102008","redirect_uri":"http://127.0.0.1:8765/callback","scopes":["rpc","rpc.voice.read","rpc.voice.write"]},"nonce":"authorize-1"})" : R"({"cmd":"GET_VOICE_SETTINGS","args":{},"nonce":"voice-1"})") && receive(h);
     }
     CloseHandle(h);
     return ok?0:2;
