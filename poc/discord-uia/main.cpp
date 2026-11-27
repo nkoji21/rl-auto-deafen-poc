@@ -7,6 +7,15 @@
 #include <cwctype>
 using Microsoft::WRL::ComPtr;
 
+std::string utf8(const std::wstring& s) {
+    if (s.empty()) return {};
+    int n = WideCharToMultiByte(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0, nullptr, nullptr);
+    if (n <= 0) return "[conversion failed]";
+    std::string out(n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), out.data(), n, nullptr, nullptr);
+    return out;
+}
+
 std::wstring name_of(IUIAutomationElement* e) {
     BSTR value = nullptr;
     e->get_CurrentName(&value);
@@ -29,13 +38,13 @@ void dump(IUIAutomationElement* e, IUIAutomationTreeWalker* walker, int depth, i
         ComPtr<IUIAutomationInvokePattern> invoke;
         e->GetCurrentPatternAs(UIA_TogglePatternId, IID_PPV_ARGS(toggle.GetAddressOf()));
         e->GetCurrentPatternAs(UIA_InvokePatternId, IID_PPV_ARGS(invoke.GetAddressOf()));
-        std::wcout << std::wstring(depth, L' ') << name << L" type=" << type
-                   << L" invoke=" << bool(invoke) << L" toggle=" << bool(toggle);
+        std::cout << std::string(depth, ' ') << utf8(name) << " type=" << type
+                   << " invoke=" << bool(invoke) << " toggle=" << bool(toggle);
         if (toggle) {
             ToggleState state{};
-            if (SUCCEEDED(toggle->get_CurrentToggleState(&state))) std::wcout << L" state=" << state;
+            if (SUCCEEDED(toggle->get_CurrentToggleState(&state))) std::cout << " state=" << state;
         }
-        std::wcout << L'\n';
+        std::cout << '\n';
     }
     ComPtr<IUIAutomationElement> child;
     walker->GetFirstChildElement(e, child.GetAddressOf());
@@ -61,19 +70,21 @@ int run() {
         auto name = name_of(window.Get());
         if (name.find(L"Discord") != std::wstring::npos) {
             found = true;
-            std::wcout << L"Window: " << name << L'\n';
+            std::cout << "Window: " << utf8(name) << '\n';
             int budget = 20000;
             dump(window.Get(), walker.Get(), 0, budget);
-            std::wcout << L"Visited: " << 20000 - budget << L" elements (limit 20000)\\n";
+            std::cout << "Visited: " << 20000 - budget << " elements (limit 20000)\n";
         }
         ComPtr<IUIAutomationElement> next;
         walker->GetNextSiblingElement(window.Get(), next.GetAddressOf());
         window = next;
     }
-    if (!found) std::wcout << L"No Discord window title found.\n";
+    if (!found) std::cout << "No Discord window title found.\n";
     return found ? 0 : 2;
 }
 int main() {
+    SetConsoleOutputCP(CP_UTF8);
+    std::cout << "UIA diagnostic v3\n";
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return 1;
     int result = run();
     CoUninitialize();
