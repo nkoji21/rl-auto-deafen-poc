@@ -31,7 +31,7 @@ Windows UI Automation で Discord.exe の Deafen ボタンを検索し、ToggleP
 
 キーバインド不要、表示言語に依存しない状態取得、明示的な ON/OFF、ゲームフォーカス維持を期待して RPC を検討した。
 
-ローカル IPC、OAuth AUTHORIZE、トークン交換、AUTHENTICATE、GET_VOICE_SETTINGS、SET_VOICE_SETTINGS に成功。開発者の Discord で状態取得と明示的な Deafen / Undeafen を確認した。RPC は第一候補だが、フォーカス維持は実機未確認。
+ローカル IPC、OAuth AUTHORIZE、トークン交換、AUTHENTICATE、GET_VOICE_SETTINGS、SET_VOICE_SETTINGS に成功。開発者の Discord で状態取得と明示的な Deafen / Undeafen を確認した。RPC は第一候補であり、ゲームのフォーカス維持も実機確認済み。
 
 一般ユーザーへの公開に必要な承認・利用条件は未確認であり、Discord Developer Support に確認する必要がある。Client Secret を配布バイナリに埋め込まない認証設計も必要。PoC は毎回認証する構成で、トークン永続化や常駐接続は未検証。
 
@@ -41,8 +41,8 @@ Windows UI Automation で Discord.exe の Deafen ボタンを検索し、ToggleP
 |---|---|---|---|---|---|
 | SendInput (scan) | 不可 | 不可（Toggle） | 必要 | ゲーム最前面で動作確認 | 状態不整合 |
 | UI Automation | 可 | 可（状態比較） | 不要 | 変更時に奪う | UI・言語依存 |
-| UIA + SendInput | 可（構成案） | 状態比較で実現する案 | 必要 | 結合未検証 | UI・キー設定依存 |
-| Discord RPC | 可 | 可 | 不要 | 未検証 | 公開承認・認証設計 |
+| UIA + SendInput | 可（構成案） | 状態比較で実現する案 | 必要 | 維持（個別操作で確認済み） | UI・キー設定依存、統合未検証 |
+| Discord RPC | 可 | 可 | 不要 | 維持（実機確認済み） | 公開承認・認証設計 |
 
 ## 4. Rocket League の設計判断
 
