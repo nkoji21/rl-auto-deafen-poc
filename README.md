@@ -9,7 +9,7 @@ Rocket League の試合検知と Discord の Deafen 制御を独立して検証�
 | Rocket League Stats API | 試合開始・終了・途中退出・延長戦・リプレイを検知可能 |
 | Discord SendInput | スキャンコードとカスタムキーバインドで動作 |
 | Discord UI Automation | 状態取得・変更可能。ただし変更時にフォーカスを奪う |
-| Discord RPC | 開発者環境で状態取得・明示 ON/OFF に成功。公開条件は未解決 |
+| Discord RPC | 開発者環境で状態取得・明示 ON/OFF・フォーカス維持に成功。公開条件は未解決 |
 
 MVP の対象は通常ランク 1v1 / 2v2 / 3v3 のみ。統合アプリは未実装。
 
